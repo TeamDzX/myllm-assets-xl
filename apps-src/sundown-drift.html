@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Sundown Drift</title>
 <style>
-:root{--build-id:"8a6b340d52";--ink:#fff3e4;--dim:#d9bfae;--deep:#180d14;--glass:rgba(24,13,20,.62);--line:rgba(255,232,210,.18);--hot:#ff7a2b;--gold:#ffc25c;--rose:#ff4f79;--cond:"Avenir Next Condensed","HelveticaNeue-CondensedBold","Roboto Condensed","Arial Narrow",sans-serif;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--grain:0.932368082146}
+:root{--build-id:"8a6b340d52";--ink:#fff3e4;--dim:#d9bfae;--deep:#180d14;--glass:rgba(24,13,20,.62);--line:rgba(255,232,210,.18);--hot:#ff7a2b;--gold:#ffc25c;--rose:#ff4f79;--cond:"Avenir Next Condensed","HelveticaNeue-CondensedBold","Roboto Condensed","Arial Narrow",sans-serif;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:500 15px/1.4 "Avenir Next",-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark;touch-action:none;overscroll-behavior:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -49,6 +49,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #pad button.brake{width:70px;height:78px}
 @media (hover:hover) and (pointer:fine){#pad{display:none}}
 /* screens */
+body.tv #results{background:linear-gradient(90deg,rgba(12,6,16,0) 30%,rgba(12,6,16,.62) 72%)}body.tv #results .card{margin:auto max(0px,2vw) auto auto}@media(orientation:portrait){body.tv #results{background:linear-gradient(180deg,rgba(12,6,16,0) 22%,rgba(12,6,16,.62) 50%)}body.tv #results .card{margin:auto auto 0 auto}}
 .ov{position:fixed;inset:0;z-index:10;display:flex;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:calc(18px + var(--st)) calc(24px + var(--sr)) calc(18px + var(--sb)) calc(24px + var(--sl))}
 #menu{background:linear-gradient(90deg,rgba(24,11,18,.84),rgba(24,11,18,.66) 30%,rgba(24,11,18,.24) 54%,rgba(24,11,18,.06) 68%,rgba(24,11,18,0) 82%)}
 #menu .card{width:min(410px,100%);margin:auto 0 0}
@@ -1759,24 +1760,36 @@ function ghostPose(){
 /* cameras. The chase camera swings out when the car slides, as before; it now also leans, breathes with speed and stays inside the walls */
 var LNS = null, look = [0, 0, 0], camR = 0;
 /* the camera crew. Each shot is a few numbers: to the side, back, up, how far ahead and how high it looks, lens, and how much a slide pulls it in. The numbers glide from one shot to the next, so the camera travels and never cuts while you drive. Every shot looks up the road, so the car can be driven through all of them */
-var SHOTS = { chase: [0, 6.9, 2.15, 4, 1.05, 0, 2.0, .75, 0], low: [0, 5, 1.25, 4, .85, 0, .6, .3, 0], wheel: [2.75, 3.3, .72, 3.4, .56, -2, 0, 0, 0], bird: [0, 11, 16, 5, 0, -2, 0, 0, 1] };
+var SHOTS = { chase: [0, 6.9, 2.15, 4, 1.05, 0, 2.0, .75, 0], low: [0, 5, 1.25, 4, .85, 0, .6, .3, 0], wheel: [2.75, 3.4, .74, 3.4, .56, -1, 0, 0, 0], skim: [1.25, 4.3, .56, 6, .95, 5, 0, 0, 0], crane: [4.6, 8.6, 4.3, 6.5, .3, -5, 0, 0, .35], bird: [0, 11, 16, 5, 0, -2, 0, 0, 1] };
+/* no shot stands still: this is how far each one travels while it is held */
+var DRIFTS = { wheel: [-.35, -.55, -.16, .5, 0, -3, 0, 0, 0], skim: [.55, .5, .22, 0, -.1, 3, 0, 0, 0], crane: [1.2, 1.6, .9, 1, 0, -2, 0, 0, .1], bird: [2.6, -2.2, 3, 2, 0, 3, 0, 0, 0] };
+/* what the crew films next: in turn, leaving out what has no room */
+var REEL = ['wheel', 'bird', 'skim', 'crane'];
+function nextShot(c, roof){ for (var i = 0; i < 4; i++){ var s = REEL[CREW.n++ % 4]; if ((s === 'wheel' || s === 'skim') && crowded(c, 9)) continue; if (roof && (s === 'bird' || s === 'crane')) continue; return s; } return 'chase'; }
+/* how much the road turns over the next few seconds */
+function bendy(c, T_){ var a = road(c.s, 0, _o), h0 = Math.atan2(a.tz, a.tx), m = 0; for (var i = 1; i < 6; i++){ var b = road(c.s + i * c.sp * T_ / 5, 0, _o); m = Math.max(m, Math.abs(angDiff(h0, Math.atan2(b.tz, b.tx)))); } return m; }
+/* the operator's hands: slow, uneven, never a jolt */
+function hands(t, k){ return Math.sin(t * 1.13 + k * 2.1) * .55 + Math.sin(t * 2.37 + k * 4.7) * .3 + Math.sin(t * 4.3 + k * 1.3) * .15; }
 var CREW = { p: null, v: null, shot: 'chase', t: 0, n: 0, sd: 0 };
 /* is another car near the place beside ours where the close-up camera stands? */
 function crowded(c, r){ var a = Math.cos(c.h), b = Math.sin(c.h), sd = CREW.sd || -c.ddir || 0, x = c.x - a * 2.5 - b * 2.2 * sd, z = c.z - b * 2.5 + a * 2.2 * sd; for (var i = 0; i < cars.length; i++){ var o = cars[i]; if (o !== c && !o.gone && Math.hypot(o.x - x, o.z - z) < r) return 1; } return 0; }
+/* anything over the road that a high camera would meet: tunnels, the start gantry, the city railway, the stone arch */
+function overhead(i, bird){ if (TUN[i]) return 1; var s = i * DS; if (TRK.id === 2 && Math.abs(s - (RS.arch || -99)) < 12) return 1; return !bird && (s < 10 || TRK.id === 1 && Math.abs(PX[i] - 120) < 8) ? 1 : 0; }
 function director(c, dt){
-  var q = CREW, m = SET.cam, want = m === 1 ? 'low' : m === 3 ? 'bird' : 'chase', i, roof = 0; for (i = 0; i < 6; i++) if (TUN[(c.idx + Math.round((i * .5 * c.sp - 8) / DS) + N) % N]) roof = 1;
-  if (camCut || !q.p){ q.p = SHOTS[roof && want === 'bird' ? 'chase' : want].slice(); q.v = q.p.map(function(){ return 0; }); q.shot = 'chase'; q.t = 0; q.hold = 0; q.sd = 0; }
+  var q = CREW, m = SET.cam, want = m === 1 ? 'low' : m === 3 ? 'bird' : 'chase', i, roof = 0; for (i = -6; i * DS < c.sp * 2.6; i += 3) if (overhead((c.idx + i + N) % N, m === 3)){ roof = 1; break; }
+  if (camCut || !q.p){ q.p = SHOTS[roof && want === 'bird' ? 'chase' : want].slice(); q.v = q.p.map(function(){ return 0; }); q.shot = 'chase'; q.t = 0; q.hold = 0; q.sd = 0; q.free = 0; q.calm = 0; }
   if (m === 2){ /* a long slide earns a close-up of the front wheel or the view from above; they take turns */
-    q.t += dt; if (c.drift) q.hold = .7; else q.hold = Math.max(0, (q.hold || 0) - dt);
-    if (!q.hold){ if (q.shot !== 'chase'){ q.shot = 'chase'; q.t = 0; } }
-    else if (c.drift && (q.shot === 'chase' ? c.dt > .55 && q.t > 1.6 : q.t > 3.4)){ q.shot = q.n++ % 2 || crowded(c, 9) ? 'bird' : 'wheel'; q.t = 0; }
-    if (q.shot === 'wheel' && crowded(c, 6)){ q.shot = 'bird'; q.t = 0; }
+    q.t += dt; if (c.drift) q.hold = .7; else q.hold = Math.max(0, (q.hold || 0) - dt); var close = q.shot === 'wheel' || q.shot === 'skim', bend = c.drift ? 1 : bendy(c, q.free > 0 ? 1.8 : 6.2); q.calm = !c.drift && !c.off && c.sp > 24 && bend < .22 ? q.calm + dt : 0;
+    if (q.free > 0){ /* a quiet straight gets one slow shot too, and it is over before the next bend */ q.free -= dt; if (c.drift || bend > .5 || q.free <= 0){ q.free = 0; if (!c.drift){ q.shot = 'chase'; q.t = 0; } } }
+    else if (!q.hold){ if (q.shot !== 'chase'){ q.shot = 'chase'; q.t = 0; } else if (q.calm > 1.6 && q.t > 9 && state === 'race'){ q.shot = (q.m = (q.m || 0) + 1) % 2 && !roof ? 'crane' : crowded(c, 9) ? 'chase' : 'skim'; q.t = 0; q.free = 4.2; if (q.shot === 'crane' && !q.sd) q.sd = .01; } }
+    else if (c.drift && (q.shot === 'chase' ? c.dt > .55 && q.t > 1.6 : q.t > 3.4)){ if (q.shot !== 'chase' && (q.k = (q.k || 0) + 1) >= 2){ q.shot = 'chase'; q.k = 0; q.t = -1; /* two shots, then a breather behind the car */ } else { q.shot = nextShot(c, roof); q.t = 0; } }
+    if (close && crowded(c, 6)){ q.shot = roof ? 'chase' : 'bird'; q.t = 0; q.free = 0; }
     want = q.shot;
   }
-  if (roof && want === 'bird') want = 'chase';
-  if (c.ddir) q.sd = damp(q.sd, -c.ddir, 1.8, dt); var T_ = SHOTS[want], w = 2.3, n = Math.max(1, Math.ceil(dt / .02)), h = dt / n;
+  if (roof && (want === 'bird' || want === 'crane')){ want = 'chase'; if (m === 2){ q.shot = 'chase'; q.t = 0; q.free = 0; } }
+  if (c.ddir) q.sd = damp(q.sd, -c.ddir, 1.8, dt); else if (q.free > 0) q.sd = damp(q.sd, c.d * (RX[c.idx] * -Math.sin(c.h) + RZ[c.idx] * Math.cos(c.h)) > 0 ? -1 : 1, 1.8, dt); var T_ = SHOTS[want], go = m === 2 && DRIFTS[want]; if (go){ var mv = clamp(q.t / 4, 0, 1); T_ = T_.map(function(v, j){ return v + go[j] * mv; }); } var w = 2.3, n = Math.max(1, Math.ceil(dt / .02)), h = dt / n;
   for (var k = 0; k < n; k++) for (i = 0; i < T_.length; i++){ q.v[i] += ((T_[i] - q.p[i]) * w * w - 2 * w * q.v[i]) * h; q.p[i] += q.v[i] * h; }
-  var p = q.p, tall = innerWidth < innerHeight ? 1.45 : 1, sf = clamp((p[0] - .1) / 2, 0, 1), far = lerp(1, tall, sf); /* a phone held upright sees less to the sides, so the close-up stands further back */ return { side: p[0] * q.sd * lerp(1, .8, far > 1 ? sf : 0), D: p[1] * far, ht: p[2], la: p[3], lh: p[4], fov: p[5], dD: p[6], dh: p[7], b: clamp(p[8], 0, 1) };
+  var p = q.p, tall = innerWidth < innerHeight ? 1.45 : 1, sf = clamp((p[0] - .1) / 2, 0, 1), far = lerp(1, tall, sf); /* a phone held upright sees less to the sides, so the close-up stands further back */ return { side: p[0] * q.sd * lerp(1, .8, far > 1 ? sf : 0), D: p[1] * far, ht: p[2], la: p[3], lh: p[4], fov: p[5], dD: p[6], dh: p[7], b: clamp(p[8], 0, 1), low: clamp((1.5 - p[2]) / .8, 0, 1), film: m === 2 ? 1 : 0, skim: m === 2 ? clamp((1.5 - p[2]) / .8, 0, 1) * clamp((2.6 - p[0]) / 1.2, 0, 1) : 0 };
 }
 /* before the start: from the front wheel, up over the roof and down behind the car, there by GO */
 function opening(c, y, land){
@@ -1784,8 +1797,27 @@ function opening(c, y, land){
   var e = [c.x + Math.cos(a) * D, y + ht, c.z + Math.sin(a) * D], k = s * s, l = [c.x + Math.cos(c.h) * lerp(.9, 4, k), y + lerp(.55, 1.05, k), c.z + Math.sin(c.h) * lerp(.9, 4, k)];
   return { e: e, f: [l[0] - e[0], l[1] - e[1], l[2] - e[2]], u: [0, 1, 0], fov: ((land ? 54 : 70) - 10 * (1 - s)) * PI / 180, dof: [lerp(1.6, 2.8, s), lerp(9, 120, s), .0045 - .0015 * s] };
 }
+/* after the flag nobody is steering, so here the crew may cut, like a race on television */
+var TV = { n: 0, t: 0, f: null };
+function broadcast(c, y, land, dt){
+  if (cam.show !== 'tv'){ cam.show = 'tv'; TV.n = 0; TV.t = 0; TV.f = null; camCut = 1; }
+  TV.t += dt; var ch = Math.cos(c.h), sh = Math.sin(c.h), gone = TV.f && (c.x - TV.f[0]) * ch + (c.z - TV.f[2]) * sh > 34;
+  if (TV.t > (TV.n % 4 === 1 ? 6.5 : 4.6) || gone){ TV.n++; TV.t = 0; TV.f = null; camCut = 1; }
+  var n = TV.n % 4, u = clamp(TV.t / 5, 0, 1), sd = TUN[c.idx] ? 0 : 1, e, l = [c.x, y + .6, c.z], fov, side = c.d > 0 ? -1 : 1, B = WALLX - .55, o, far = land ? 1 : 1.5, clampIn = 1;
+  var at_ = function(a, r, up){ return [c.x + ch * a + RX[c.idx] * r, y + up, c.z + sh * a + RZ[c.idx] * r]; };
+  if (n === 0){ e = at_(lerp(6.6, 5.4, u) * far, side * lerp(2.6, 1.7, u), lerp(.75, 1.05, u)); fov = .62; }
+  else if (n === 1){ if (!TV.f){ o = road(c.s + 40 + c.sp * .7, side * B, _o); TV.f = [o.x, o.y + 1.5, o.z]; } e = TV.f.slice(); var ds = Math.hypot(c.x - e[0], c.z - e[2]); fov = clamp(2 * Math.atan(3.6 * far / Math.max(ds, 1)), .13, 1.0); l = [c.x + ch * .5, y + .7, c.z + sh * .5]; clampIn = 0; }
+  else if (n === 2){ e = at_(lerp(-1.2, 1.6, u) * far, side * 5.6 * far, lerp(.8, 1.3, u)); fov = .72; }
+  else { e = at_(lerp(9, 13, u), side * 4, sd ? lerp(4.5, 9, u) : 2.4); fov = .7; }
+  if (clampIn){ var q = nearest(e[0], e[2], -1); if (Math.abs(q.d) > B){ o = road(q.s, Math.sign(q.d) * B, _o); e[0] = o.x; e[2] = o.z; } road(q.s, clamp(q.d, -B, B), _o); e[1] = Math.max(e[1], _o.y + .45); }
+  /* the result card has one side of the picture, the car the other */
+  var tx_ = l[0] - e[0], tz_ = l[2] - e[2], ll = Math.hypot(tx_, tz_), tf = Math.tan(fov / 2); if (land){ var sf_ = (innerWidth / innerHeight > 2 ? .44 : .34) * tf * innerWidth / innerHeight; l[0] -= tz_ * sf_; l[2] += tx_ * sf_; } else l[1] -= ll * tf * .5;
+  e[1] += hands(clock, 1) * .02; var ln = Math.hypot(l[0] - e[0], l[2] - e[2]); cam.yaw = c.h; cam.x = e[0]; cam.y = e[1]; cam.z = e[2];
+  return { e: e, f: [l[0] - e[0], l[1] - e[1], l[2] - e[2]], u: [hands(clock, 2) * .006, 1, 0], fov: fov, dof: [Math.max(.8, ln - 3), ln + 6, clamp(.0036 / Math.tan(fov / 2), .003, .009)] };
+}
 function updateCamera(dt){
   var c = player, h = c.h, land = innerWidth > innerHeight, show = state === 'menu' || state === 'finished' && finT > 1.1, y = c.base ? c.base[7] : c.y, u = [0, 1, 0], fov, dof, e, l;
+  if (state === 'finished' && show && SET.cam === 2) return broadcast(c, y, land, dt);
   if (show){
     if (cam.show !== state){ cam.show = state; menuCam = state === 'menu' ? 2.2 : .3; camCut = 1; }
     menuCam += dt * .10; var ang = c.h + PI * .5 + 1.35 * Math.sin(menuCam * 1.3) + (state === 'menu' ? .9 : 1.2), dist = (land ? 5.9 : state === 'menu' ? 8.8 : 7.6) + Math.sin(menuCam * .9) * .7;
@@ -1795,12 +1827,13 @@ function updateCamera(dt){
     if (cam.show){ cam.show = 0; camCut = 1; }
     var S_ = director(c, dt), wb = S_.b; if (state === 'countdown' && SET.cam === 2){ var I_ = opening(c, y, land); if (I_){ cam.yaw = h; cam.x = I_.e[0]; cam.y = I_.e[1]; cam.z = I_.e[2]; return I_; } }
     var velAng = c.sp > 3 ? Math.atan2(c.vz, c.vx) : h, aim = c.drift ? h + angDiff(h, velAng) * .55 : h + angDiff(h, velAng) * .3; if (camCut) cam.yaw = aim; if (c.dm > .01 || c.rec > 0){ var sl_ = Math.max(c.dm, c.rec > 0 ? .5 : 0), ah = road(c.s + 8 + c.sp * .55, 0, _o), rd = Math.atan2(ah.tz, ah.tx), a2 = velAng + angDiff(velAng, h) * .06; a2 += clamp(angDiff(a2, rd), -.6, .6) * .28; aim += angDiff(aim, a2) * sl_; } cam.yaw += angDiff(cam.yaw, aim) * (1 - Math.exp(-(human(c) ? 3.8 : 5) * dt));
-    var D = S_.D + clamp(c.al * .03, -.5, .5) + (c.boost > 0 ? .5 : 0) - c.dm * S_.dD, ht = S_.ht - c.dm * S_.dh, cy_ = Math.cos(cam.yaw), sy_ = Math.sin(cam.yaw), tx = c.x - cy_ * D - sy_ * S_.side, tz = c.z - sy_ * D + cy_ * S_.side, k = camCut ? 1 : 1 - Math.exp(-(14 + 16 * c.dm) * dt); cam.x = lerp(cam.x, tx, k); cam.z = lerp(cam.z, tz, k);
-    var q = nearest(cam.x, cam.z, -1), B = WALLX - .55; if (Math.abs(q.d) > B){ var o = road(q.s, Math.sign(q.d) * B, _o); cam.x = o.x; cam.z = o.z; } road(q.s, clamp(q.d, -B, B), _o); var ty = Math.max(y + ht - c.pitch * D * .8, _o.y + .8); cam.y = camCut ? ty : lerp(cam.y, ty, 1 - Math.exp(-9 * dt));
+    var D = S_.D + clamp(c.al * .03, -.5, .5) + (c.boost > 0 ? .5 : 0) - c.dm * S_.dD - S_.skim * c.sp * .042, ht = S_.ht - c.dm * S_.dh, cy_ = Math.cos(cam.yaw), sy_ = Math.sin(cam.yaw), tx = c.x - cy_ * D - sy_ * S_.side, tz = c.z - sy_ * D + cy_ * S_.side, k = camCut ? 1 : 1 - Math.exp(-(14 + 16 * c.dm) * dt); cam.x = lerp(cam.x, tx, k); cam.z = lerp(cam.z, tz, k);
+    var q = nearest(cam.x, cam.z, -1), B = WALLX - .55; if (Math.abs(q.d) > B){ var o = road(q.s, Math.sign(q.d) * B, _o); cam.x = o.x; cam.z = o.z; } road(q.s, clamp(q.d, -B, B), _o); var ty = Math.max(y + ht - c.pitch * D * .8, _o.y + lerp(.8, .42, S_.low)); if (S_.film && c.air) ty = lerp(ty, Math.min(ty, _o.y + ht), .75); /* over a jump the camera stays down and the car climbs into the sky */ cam.y = camCut ? ty : lerp(cam.y, ty, 1 - Math.exp(-9 * dt));
     cam.fov = lerp(cam.fov, (c.boost > 0 ? .16 : 0) + clamp(c.sp / 70, 0, 1) * .10 - c.dm * .02, 1 - Math.exp(-4 * dt)); camR = damp(camR, clamp(c.aa * .0016 + c.slip * (.03 + .06 * c.dm), -.085, .085), 5, dt || .001);
     shake = Math.max(0, shake - dt * 2.5); var sk = shake * .28 + (c.off ? Math.min(c.sp, 40) * .0011 : 0) + Math.pow(c.sp / 70, 2) * .004 + (c.boost > 0 ? .012 : 0);
-    e = [cam.x + (Rn() - .5) * sk, cam.y + (Rn() - .5) * sk, cam.z + (Rn() - .5) * sk]; l = [c.x + cy_ * S_.la, y + S_.lh + c.pitch * S_.la, c.z + sy_ * S_.la]; u = norm([-Math.sin(cam.yaw) * camR, 1, Math.cos(cam.yaw) * camR]);
-    fov = ((land ? 54 : 70) + S_.fov) * PI / 180 + cam.fov; dof = [Math.max(1.2, D - 4.1 + wb * 8), 120 + c.sp * 1.4, .0030 * (1 - wb)];
+    var hw = S_.film * (.022 + .035 * S_.low + .16 * wb) * clamp(c.sp / 25, .25, 1), hx_ = hands(clock, 0) * hw, hy_ = hands(clock, 1) * hw * .7;
+    e = [cam.x + (Rn() - .5) * sk - sy_ * hx_, cam.y + (Rn() - .5) * sk + hy_, cam.z + (Rn() - .5) * sk + cy_ * hx_]; l = [c.x + cy_ * S_.la, y + S_.lh + c.pitch * S_.la, c.z + sy_ * S_.la]; var rl_ = camR + S_.film * hands(clock, 2) * .008; u = norm([-Math.sin(cam.yaw) * rl_, 1, Math.cos(cam.yaw) * rl_]);
+    fov = ((land ? 54 : 70) + S_.fov) * PI / 180 + cam.fov; var cl_ = S_.film * S_.low; dof = [Math.max(1.2, D - 4.1 + wb * 8), lerp(120 + c.sp * 1.4, 34 + c.sp * .5, cl_), .0030 * (1 - wb) + .0014 * cl_];
   }
   return { e: e, f: [l[0] - e[0], l[1] - e[1], l[2] - e[2]], u: u, fov: fov, dof: dof };
 }
@@ -1888,7 +1921,7 @@ function showResults(){
   html += '<p><span>Drift points</span><span>' + Math.round(player.totalDrift).toLocaleString() + (newDrift ? '<span class="newrec">NEW</span>' : '') + '</span></p>';
   if (pos === 1) html += '<p><span>Race time</span><span>' + fmt(total) + (newRace ? '<span class="newrec">RECORD</span>' : '') + '</span></p>';
   document.getElementById('resList').innerHTML = html;
-  hide('hud'); hide('pad'); show('results');
+  document.body.classList.toggle('tv', SET.cam === 2); hide('hud'); hide('pad'); show('results');
   immersive(false);
 }
 
@@ -2279,7 +2312,7 @@ async function boot(){
     SET.track = clamp(SET.track | 0, 0, TRKS.length - 1); layTrack(SET.track); await readTrack(); gfxPick(SET.gfx); await graphics(); trackY(); toMenu(); step(.0167); byId('load').className = ''; window.__sd.ready = 1; requestAnimationFrame(frame);
   } catch (e) { fail(e); }
 }
-window.__sd = { DR: DR, air: function(e, x, y, z){ airCars(e); return air(x, y, z).slice(); }, pet: PET, ready: 0, get state(){ return state; }, get player(){ return player; }, get cars(){ return cars; }, get N(){ return N; }, get L(){ return L; }, set auto(v){ AUTO = !!v; }, tun: function(){ for (var i = 0; i < N; i++) if (TUN[i]) return i * DS; }, get rec(){ return REC; }, get ghost(){ return GHOST; }, get gcar(){ return ghostCar; }, SET: SET, track: setTrack, get trk(){ return TRK.id; }, get busy(){ return busyT; }, input: input, start: function(m){ startRace(m); }, menu: toMenu, sim: function(t){ for (var i = 0; i < t / STEP; i++) sim(STEP); }, step: step, cut: function(){ camCut = 1; }, RS: RS, WD: WD, T: T, FX: FX, AU: AU, VO: VO, get notes(){ return NOTES; }, pace: paceNotes, gfx: function(v){ gfxPick(v); }, road: road, nearest: nearest, landH: landH, get PX(){ return PX; }, get PY(){ return PY; }, get PZ(){ return PZ; }, updateCamera: updateCamera, prog: function(){ return PG; } };
+window.__sd = { DR: DR, CREW: CREW, TV: TV, air: function(e, x, y, z){ airCars(e); return air(x, y, z).slice(); }, pet: PET, ready: 0, get state(){ return state; }, get player(){ return player; }, get cars(){ return cars; }, get N(){ return N; }, get L(){ return L; }, set auto(v){ AUTO = !!v; }, tun: function(){ for (var i = 0; i < N; i++) if (TUN[i]) return i * DS; }, get rec(){ return REC; }, get ghost(){ return GHOST; }, get gcar(){ return ghostCar; }, SET: SET, track: setTrack, get trk(){ return TRK.id; }, get busy(){ return busyT; }, input: input, start: function(m){ startRace(m); }, menu: toMenu, sim: function(t){ for (var i = 0; i < t / STEP; i++) sim(STEP); }, step: step, cut: function(){ camCut = 1; }, RS: RS, WD: WD, T: T, FX: FX, AU: AU, VO: VO, get notes(){ return NOTES; }, pace: paceNotes, gfx: function(v){ gfxPick(v); }, road: road, nearest: nearest, landH: landH, get PX(){ return PX; }, get PY(){ return PY; }, get PZ(){ return PZ; }, updateCamera: updateCamera, prog: function(){ return PG; } };
 boot();
 
 })();
