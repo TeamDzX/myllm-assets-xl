@@ -8,7 +8,7 @@
 <head>
 <meta charset="utf-8">
 <title>Serpentine</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="myllm:immersive" content="on">
 <style>
 :root{--build-id:"83ddae935f";--acc:#ffb020;--ink:#f4f1ea;--dim:#a9a69e;--bg:#0c0d10;--card:rgba(18,20,26,.78);--line:rgba(255,255,255,.12)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
@@ -82,6 +82,8 @@ h1 span{color:var(--acc)}
 @media (max-height:430px){.tk{padding-bottom:6px}.tkh{padding:5px 16px;margin-bottom:4px}.tk h2{font-size:17px;margin:0 0 2px}.tk>div:not(.tkh):not(.tks){font-size:13px;padding:2px 0}.tk p{margin-top:4px}.tks{height:28px}.tks i{font-size:20px}#tkt .go{margin-top:6px;padding:9px}}
 #viewB svg{display:block;margin:auto}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--dim);letter-spacing:.2em;text-transform:uppercase;font-size:13px;z-index:9}
+#safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#bX{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(10,12,16,.72);color:#fff;display:none;place-items:center;cursor:pointer;z-index:12}
 </style>
 </head>
 <body>
@@ -110,6 +112,8 @@ h1 span{color:var(--acc)}
 <div id="over" class="scr"><div class="box card" id="overBox"></div></div>
 <div id="gar" class="scr"><div class="card" id="garBox"></div></div>
 <div id="tkt"></div>
+<div id="safe"></div>
+<button id="bX" aria-label="Close Serpentine"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 3l12 12M15 3L3 15"/></svg></button>
 <div id="load">Warming the engine</div>
 <script>
 /* ---- sound kit: the parts our car games share. Grains, struck metal, clips, a radio voice and a soundtrack in stems. The game owns the mixer and passes it in ---- */
@@ -2563,7 +2567,7 @@ const strobeAt = (M, bl) => ({ p: [M[12] + M[4] * 1.75, M[13] + 1.75, M[14] + M[
 function stopHud() {
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, W, H); const u = Math.max(12, Math.min(W, H) * .034), n = STP.shots[STP.i][0], b = (W >= H ? Math.max(.03 * H, (H - W / 2.39) / 2) : .075 * H) * Math.min(1, STP.all * 3) * (n === 'end' ? 1 - seg(0, .5, STP.t) : 1); hx.fillStyle = '#000'; if (b > .5) { hx.fillRect(0, 0, W, b); hx.fillRect(0, H - b, W, b); }
   if (STP.all < STP.capT && STP.cap && n !== 'end') { const z = Math.min(u * 1.15, W / (STP.cap.length * .56)); hx.globalAlpha = clamp((STP.capT - STP.all) * 4, 0, 1); pill(STP.cap, W / 2, H - b - u * 2, '#fff', z, 'rgba(0,0,0,.62)'); hx.globalAlpha = 1; }
-  if (n !== 'end' && STP.all > .8) { hx.font = '600 ' + u * .8 + 'px -apple-system,Helvetica,Arial,sans-serif'; hx.textAlign = 'right'; hx.textBaseline = 'middle'; hx.fillStyle = 'rgba(255,255,255,.75)'; hx.shadowColor = 'rgba(0,0,0,.7)'; hx.shadowBlur = 5; hx.fillText(IN.touch ? 'Tap to skip' : 'Space to skip', W - u * 1.2, b > u ? b / 2 : u * 1.4); hx.shadowBlur = 0; }
+  if (n !== 'end' && STP.all > .8) { hx.font = '600 ' + u * .8 + 'px -apple-system,Helvetica,Arial,sans-serif'; hx.textAlign = 'right'; hx.textBaseline = 'middle'; hx.fillStyle = 'rgba(255,255,255,.75)'; hx.shadowColor = 'rgba(0,0,0,.7)'; hx.shadowBlur = 5; hx.fillText(IN.touch ? 'Tap to skip' : 'Space to skip', W - u * 1.2 - SA.r, Math.max(SA.t + u * .9, b > u ? b / 2 : u * 1.4)); hx.shadowBlur = 0; }
   if (flash > 0) flash = 0;
 }
 /* Serpentine — part 16: the modelled garage (blender/garage.py) and the film lens. */
@@ -2637,8 +2641,11 @@ let phase = 'load', P = null, D = null, AT = null, curRoute = -1, robot = 0, W =
 const cam = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, fov: .9, shift: 0 }, CK = { x: 0, y: 0, w: 0, h: 0, clip: 0 }, IMG = { cab: [], whl: [], pod: [] };
 const IN = { steer: 0, gas: 0, brake: 0, kl: 0, kr: 0, ku: 0, kd: 0, kh: 0, hand: 0, st: null, gp: null, bp: null, touch: 0 };
 function meta() { return (ART.meta && ART.meta[SAVE.car]) || META0; }
+/* room to leave for the notch and the home bar, now that the game fills the whole screen */
+const SA = { t: 0, r: 0, b: 0, l: 0 };
+function safe() { const c = getComputedStyle($('safe')); SA.t = parseFloat(c.paddingTop) || 0; SA.r = parseFloat(c.paddingRight) || 0; SA.b = parseFloat(c.paddingBottom) || 0; SA.l = parseFloat(c.paddingLeft) || 0; }
 function layout() {
-  W = innerWidth; H = innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
+  safe(); W = innerWidth; H = innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
   const g = $('gl'), gs = Math.min(dpr, W * H > 700000 ? 1.25 : 1.75); g.width = Math.round(W * gs); g.height = Math.round(H * gs); hud.width = Math.round(W * dpr); hud.height = Math.round(H * dpr);
   const land = W >= H, m = meta(); CK.h = land ? H : H * .8; CK.w = CK.h * m.asp; if (CK.w < W) { CK.w = W; CK.h = W / m.asp; }
   CK.x = (W - CK.w) / 2; CK.y = H - CK.h + (land ? H * .1 : 0); CK.clip = land ? 0 : .135;
@@ -2648,7 +2655,7 @@ const chase = () => !!SAVE.view;
 function driveShift() { return 1 - 2 * (W >= H ? .345 : (CK.y + CK.h * meta().horizon) / H); }
 
 /* ---------- controls ---------- */
-function zones() { const s = Math.min(W, H), pw = clamp(s * .2, 66, 104), ph = pw * 1.25, b = Math.max(14, s * .035) + (H > W ? 8 : 0); return { gas: [W - b - pw, H - b - ph, pw, ph], brk: [W - b - pw * 2 - 12, H - b - ph * .86, pw, ph * .86], pw: pw }; }
+function zones() { const s = Math.min(W, H), pw = clamp(s * .2, 66, 104), ph = pw * 1.25, b = Math.max(14, s * .035) + (H > W ? 8 : 0), r = b + SA.r, f = b + SA.b * .7; return { gas: [W - r - pw, H - f - ph, pw, ph], brk: [W - r - pw * 2 - 12, H - f - ph * .86, pw, ph * .86], pw: pw }; }
 const inR = (r, x, y) => x >= r[0] - 8 && x <= r[0] + r[2] + 8 && y >= r[1] - 16 && y <= r[1] + r[3] + 12;
 function bindInput() {
   const c = $('hud'), el = document.body;
@@ -2723,7 +2730,7 @@ function drawHud(dt) {
   hx.setTransform(dpr, 0, 0, dpr, 0, 0); hx.clearRect(0, 0, W, H);
   if (!(phase === 'drive' || phase === 'count' || phase === 'pause') || !D) return;
   if (chase()) RSCR = null; else if (CBN.on) RSCR = CBN.scr; else if (!CBN.ok || P.T) RSCR = null;
-  const land = W >= H, top = Math.max(10, (land ? 8 : 12)) + (land ? 0 : 34), u = Math.max(12, Math.min(W, H) * .034), safeL = land ? Math.max(14, W * .03) : 14;
+  const land = W >= H, top = Math.max(10, (land ? 8 : 12)) + (land ? 0 : 34) + Math.max(0, SA.t - 10), u = Math.max(12, Math.min(W, H) * .034), safeL = Math.max(14, land ? W * .03 : 14, SA.l + 6, SA.r + 6);
   // time, speed, distance
   hx.textBaseline = 'middle'; hx.shadowColor = 'rgba(0,0,0,.65)'; hx.shadowBlur = 6;
   hx.textAlign = 'left'; hx.fillStyle = '#fff'; hx.font = '700 ' + u * 1.5 + 'px -apple-system,Helvetica,Arial,sans-serif'; hx.fillText(fmtT(D.t + D.pen), safeL, top + u * .9);
@@ -2757,7 +2764,7 @@ function drawHud(dt) {
     [[z.brk, 'BRAKE', IN.bp !== null, '#ff6a5a'], [z.gas, 'GAS', IN.gp !== null, '#8fe07a']].forEach(q => { const r = q[0]; hx.fillStyle = q[2] ? 'rgba(255,255,255,.3)' : 'rgba(10,12,16,.38)'; rr(r[0], r[1], r[2], r[3], 14); hx.fill(); hx.strokeStyle = q[3]; hx.globalAlpha = .8; hx.lineWidth = 2; hx.stroke(); hx.globalAlpha = 1; hx.fillStyle = '#fff'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.font = '700 ' + z.pw * .17 + 'px -apple-system,Helvetica,Arial,sans-serif'; hx.fillText(q[1], r[0] + r[2] / 2, r[1] + r[3] / 2); });
     const R = Math.max(44, Math.min(W, H) * .15);
     if (IN.st) { hx.strokeStyle = 'rgba(255,255,255,.4)'; hx.lineWidth = 2; rr(IN.st.x0 - R, IN.st.y0 - 22, R * 2, 44, 22); hx.stroke(); hx.fillStyle = 'rgba(255,255,255,.75)'; hx.beginPath(); hx.arc(IN.st.x0 + clamp(IN.st.x - IN.st.x0, -R, R), IN.st.y0, 19, 0, TAU); hx.fill(); }
-    else if (D.t < 6) { const cx = Math.max(R + 24, W * .2), cy = H - Math.max(64, H * .16); hx.strokeStyle = 'rgba(255,255,255,.4)'; hx.lineWidth = 2; rr(cx - R, cy - 22, R * 2, 44, 22); hx.stroke(); hx.fillStyle = 'rgba(255,255,255,.8)'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.font = '600 13px -apple-system,Helvetica,Arial,sans-serif'; hx.fillText('‹  slide to steer  ›', cx, cy); } }
+    else if (D.t < 6) { const cx = Math.max(R + 24 + SA.l, W * .2), cy = H - Math.max(64 + SA.b, H * .16); hx.strokeStyle = 'rgba(255,255,255,.4)'; hx.lineWidth = 2; rr(cx - R, cy - 22, R * 2, 44, 22); hx.stroke(); hx.fillStyle = 'rgba(255,255,255,.8)'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.font = '600 13px -apple-system,Helvetica,Arial,sans-serif'; hx.fillText('‹  slide to steer  ›', cx, cy); } }
 }
 /* what is coming up: the light at the next junction, or the exit you need */
 function roadHint(y, u) {
@@ -2971,7 +2978,12 @@ function boot() {
   $('radioB').onclick = radioNext; $('viewB').onclick = swapView; $('roadB').onclick = toRoad; $('oGfx').onclick = () => { SAVE.gfx = SAVE.gfx >= 2 ? -1 : SAVE.gfx + 1; AG.lv = -1; persist(); menuPaint(); };
   loadSave().then(() => { RD.st = typeof SAVE.radio === 'number' && SAVE.radio < RADIO.length ? SAVE.radio : RADIO.length - 1; if (RD.st >= 0) RD.tr = (Math.random() * RADIO[RD.st].tr.length) | 0; if (!carOpen(SAVE.car)) SAVE.car = 0; if (!routeOpen(SAVE.route)) SAVE.route = 0; layout(); toMenu(); requestAnimationFrame(frame); });
 }
-window.__sp = { get STP() { return STP; }, get GAR() { return GAR; }, garage: openGarage, get CREW() { return CREW; }, dbg: () => ({ e: Object.keys(SN.eng).map(k => k + ':' + SN.eng[k].g.gain.value.toFixed(2) + ':' + SN.eng[k].s.playbackRate.value.toFixed(2)), l: Object.keys(SN.lp2).map(k => k + ':' + SN.lp2[k].g.gain.value.toFixed(2)), gE: SX.gE.gain.value, wind: SN.wind.g.gain.value, lp: SN.lp.frequency.value, ear: SX.ear.frequency.value, view: SAVE.view, cam: chase(), v: D && D.v, rpm: D && D.rpm, C: D && D.C.id, best: Object.keys(SAVE.best).length }), chase: () => { const c = { s: D.s - 60, d: 0, state: 2, dents: [], kind: 'sedan' }; D.clk = { v: 128, lim: D.limit * 3.6 }; D.chase = { c: c, s: c.s, v: D.v, g: 60, t: 0, d: homeLane(D.P, c.s) }; D.ev.push('chase'); }, KT: () => KT, SX: () => ({ vo: SX.vo, out: SN.out, rec: SN.rec }), radio: v => { RD.st = v; RD.tr = 0; }, techno: RADIO.findIndex(q => q.rec), groundAt: (x, z) => groundAt(P, x, z), roadAt: (s, d) => roadAt(P, s, d, {}), put: (s, d, a, v) => { D.s = s; D.d = d; D.a = a || 0; D.u = D.v = v || 0; D.w = D.r = 0; D.y = D.X = null; D.off = D.out = 0; const q = roadAt(P, s, d, {}); if (Math.abs(d) > 5.6) { D.off = 1; D.y = groundAt(P, q.x, q.z); } }, get D() { return D; }, get P() { return P; }, get phase() { return phase; }, get SAVE() { return SAVE; }, get cam() { return cam; }, robot: v => { robot = v; }, start: (r, c) => { SAVE.route = r; SAVE.car = c || 0; startDrive(); }, skip: () => { countT = 0; }, finish: () => finish(), menu: toMenu, ROUTES: ROUTES, CARS: CARS, touch: () => { IN.touch = 1; }, view: v => { SAVE.view = v; PREV = null; CCH.ok = 0; }, get QLV() { return QLV; }, get scale() { return Q().scale; }, gfx: v => { SAVE.gfx = v; }, get SCN() { return SCN; }, get HERO() { return HERO; }, get FX() { return FX; }, sim: sec => { if (!D.go) { countT = 0; D.go = 1; phase = 'drive'; } for (let i = 0; i < sec * 120 && !D.done; i++) stepDrive(D, autoDrive(D, .85)); D.ev = D.ev.filter(e => e === 'finish'); } };
+/* the whole screen: MyLLM's own bar goes away, so the game brings its own way out. Older apps cannot be closed from a page: there the bar comes back in the menus */
+const FULL = { last: '', sync() { const can = typeof window.myllmClose === 'function', has = typeof window.myllmImmersive === 'function', busy = ['count', 'drive', 'stop'].includes(phase); safe(); document.body.classList.toggle('fs', can && has); $('bX').style.display = can && has && (['load', 'menu', 'pause', 'result'].includes(phase) || $('load').style.display !== 'none') ? 'grid' : 'none'; if (!has || document.hidden) return; const w = busy ? 'play' : can ? 'rest' : 'off'; if (w === this.last) return; this.last = w; try { Promise.resolve(window.myllmImmersive(w !== 'off', { keepAwake: busy })).catch(() => {}); } catch (e) {} } };
+setInterval(() => FULL.sync(), 200); document.addEventListener('visibilitychange', () => { FULL.last = ''; if (!document.hidden) { FULL.sync(); setTimeout(() => { FULL.last = ''; FULL.sync(); }, 700); } });
+$('bX').onclick = () => { persist(); setTimeout(() => { try { Promise.resolve(window.myllmClose()).catch(() => {}); } catch (e) {} }, 200); };
+FULL.sync();
+window.__sp = { SA: SA, zones: zones, get STP() { return STP; }, get GAR() { return GAR; }, garage: openGarage, get CREW() { return CREW; }, dbg: () => ({ e: Object.keys(SN.eng).map(k => k + ':' + SN.eng[k].g.gain.value.toFixed(2) + ':' + SN.eng[k].s.playbackRate.value.toFixed(2)), l: Object.keys(SN.lp2).map(k => k + ':' + SN.lp2[k].g.gain.value.toFixed(2)), gE: SX.gE.gain.value, wind: SN.wind.g.gain.value, lp: SN.lp.frequency.value, ear: SX.ear.frequency.value, view: SAVE.view, cam: chase(), v: D && D.v, rpm: D && D.rpm, C: D && D.C.id, best: Object.keys(SAVE.best).length }), chase: () => { const c = { s: D.s - 60, d: 0, state: 2, dents: [], kind: 'sedan' }; D.clk = { v: 128, lim: D.limit * 3.6 }; D.chase = { c: c, s: c.s, v: D.v, g: 60, t: 0, d: homeLane(D.P, c.s) }; D.ev.push('chase'); }, KT: () => KT, SX: () => ({ vo: SX.vo, out: SN.out, rec: SN.rec }), radio: v => { RD.st = v; RD.tr = 0; }, techno: RADIO.findIndex(q => q.rec), groundAt: (x, z) => groundAt(P, x, z), roadAt: (s, d) => roadAt(P, s, d, {}), put: (s, d, a, v) => { D.s = s; D.d = d; D.a = a || 0; D.u = D.v = v || 0; D.w = D.r = 0; D.y = D.X = null; D.off = D.out = 0; const q = roadAt(P, s, d, {}); if (Math.abs(d) > 5.6) { D.off = 1; D.y = groundAt(P, q.x, q.z); } }, get D() { return D; }, get P() { return P; }, get phase() { return phase; }, get SAVE() { return SAVE; }, get cam() { return cam; }, robot: v => { robot = v; }, start: (r, c) => { SAVE.route = r; SAVE.car = c || 0; startDrive(); }, skip: () => { countT = 0; }, finish: () => finish(), menu: toMenu, ROUTES: ROUTES, CARS: CARS, touch: () => { IN.touch = 1; }, view: v => { SAVE.view = v; PREV = null; CCH.ok = 0; }, get QLV() { return QLV; }, get scale() { return Q().scale; }, gfx: v => { SAVE.gfx = v; }, get SCN() { return SCN; }, get HERO() { return HERO; }, get FX() { return FX; }, sim: sec => { if (!D.go) { countT = 0; D.go = 1; phase = 'drive'; } for (let i = 0; i < sec * 120 && !D.done; i++) stepDrive(D, autoDrive(D, .85)); D.ev = D.ev.filter(e => e === 'finish'); } };
 boot();
 
 </script>
